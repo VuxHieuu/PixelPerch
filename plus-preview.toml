@@ -11,6 +11,14 @@ start_with_windows = false
 updates = false
 show_tray_icon = true
 
+# Preserve private work data: start with local history and notifications off.
+[clipboard]
+enabled = false
+capture_private = false
+
+[notifications]
+enabled = false
+
 [island]
 shape = "floating"
 top_offset = 12.0

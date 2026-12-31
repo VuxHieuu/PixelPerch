@@ -466,7 +466,7 @@ pub struct ClipboardCfg {
 
 impl Default for ClipboardCfg {
     fn default() -> Self {
-        Self { enabled: true, max_items: 200, capture_private: !crate::store::STORE, paste_on_click: true, skip_apps: Vec::new() }
+        Self { enabled: !cfg!(feature = "plus_preview"), max_items: 200, capture_private: !crate::store::STORE && !cfg!(feature = "plus_preview"), paste_on_click: true, skip_apps: Vec::new() }
     }
 }
 
@@ -482,7 +482,7 @@ pub struct NotificationsCfg {
 
 impl Default for NotificationsCfg {
     fn default() -> Self {
-        Self { enabled: true, muted_apps: Vec::new(), without_banners: false }
+        Self { enabled: !cfg!(feature = "plus_preview"), muted_apps: Vec::new(), without_banners: false }
     }
 }
 
@@ -1440,6 +1440,14 @@ speed = \"quick\"
         assert_eq!(crate::ai::tiles(&preview.ai).len(), crate::ai::MAX_TILES);
         assert!(!preview.general.updates);
         assert!(!preview.general.start_with_windows);
+        assert!(!preview.clipboard.enabled);
+        assert!(!preview.clipboard.capture_private);
+        assert!(!preview.notifications.enabled);
+        if cfg!(feature = "plus_preview") {
+            assert!(!original.clipboard.enabled);
+            assert!(!original.clipboard.capture_private);
+            assert!(!original.notifications.enabled);
+        }
     }
 
     #[test]

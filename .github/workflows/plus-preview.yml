@@ -65,7 +65,8 @@ jobs:
           Close the original PixelPerch first. Extract into a new folder.
           Do not replace an existing installation or run as administrator.
           Start pixelperch.exe only after verifying the build source.
-          The Plus preview disables upstream update installation and checks.
+          The Plus preview disables upstream setup/uninstall, update checks and cleanup,
+          notification registration and startup registry writes. Clipboard history is off.
           Optional local dashboard: see Set-Dashboard.ps1 and PLUS-GUIDE.md.
           This build has not been manually tested on a real desktop.
           '@ | Set-Content preview/README.txt

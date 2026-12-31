@@ -211,7 +211,7 @@ fn how_it_went(from: &str) -> Finished {
 
 /// At the start: tidies up after an update; None: there was none.
 pub fn finish() -> Option<Finished> {
-    if STORE {
+    if STORE || cfg!(feature = "plus_preview") {
         return None;
     }
     if let Some(app) = data_dir().parent() {

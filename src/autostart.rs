@@ -24,6 +24,8 @@ pub fn needs_update(current: &Option<String>, want: &Option<String>) -> bool {
 /// Adds or removes the Run entry so Windows starts this exe at sign-in.
 /// Writes only when it differs, so moving the exe re-points it.
 pub fn apply(enabled: bool) -> windows::core::Result<()> {
+    // The portable preview does not own the upstream Run entry.
+    if cfg!(feature = "plus_preview") { return Ok(()); }
     if crate::store::STORE {
         crate::store::start_with_windows(enabled);
         return Ok(());
@@ -51,6 +53,7 @@ pub fn apply(enabled: bool) -> windows::core::Result<()> {
 
 /// When the app is removed from this PC.
 pub fn remove() -> windows::core::Result<()> {
+    if cfg!(feature = "plus_preview") { return Ok(()); }
     if read().is_none() {
         return Ok(());
     }

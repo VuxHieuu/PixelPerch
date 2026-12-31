@@ -214,6 +214,7 @@ fn add(dir: &Path) -> Result<()> {
 /// Gives the exe in `dir` its identity; it counts from its next start on.
 /// `ask`: an administrator may be asked for.
 pub fn register(dir: &Path, ask: bool) -> Outcome {
+    if cfg!(feature = "plus_preview") { return Outcome::Declined; }
     if crate::store::STORE || registered().iter().any(|p| is_current(p, dir)) {
         return Outcome::Done;
     }
@@ -224,6 +225,7 @@ pub fn register(dir: &Path, ask: bool) -> Outcome {
 /// isn't enough then: the program may carry the setup's name (#253), or
 /// Windows has lost track of the package, so it is registered again.
 pub fn set_up(exe: &Path) -> Outcome {
+    if cfg!(feature = "plus_preview") { return Outcome::Declined; }
     if crate::store::STORE {
         return Outcome::Done;
     }
@@ -261,6 +263,7 @@ pub fn refresh(dir: &Path) {
 
 /// Takes it all back. The certificate stays if the administrator says No.
 pub fn unregister() {
+    if cfg!(feature = "plus_preview") { return; }
     for p in registered() {
         let gone = p.Id().and_then(|i| i.FullName()).and_then(|n| PackageManager::new()?.RemovePackageAsync(&n)?.join());
         if let Err(e) = gone {

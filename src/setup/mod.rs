@@ -56,6 +56,8 @@ pub fn job(exe: &Path, args: &[String]) -> Option<Job> {
 
 /// Does it; the exit code.
 pub fn run(job: Job) -> i32 {
+    // Never install, update, uninstall or alter trust from the unsigned preview.
+    if cfg!(feature = "plus_preview") { return 1; }
     // What is loaded later comes from System32 too (see build.rs).
     if let Err(e) = unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) } {
         log::debug(&format!("setup: {e}"));
