@@ -1,0 +1,57 @@
+name: PixelPerch Plus - Windows Preview
+
+on:
+  push:
+    branches: [pixelperch-plus]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plus-preview
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+          cargo --version
+      - name: Test
+        run: cargo test --locked --quiet
+      - name: Build release binary
+        run: cargo build --locked --release
+      - name: Assemble unsigned portable preview
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force preview/data | Out-Null
+          Copy-Item target/release/pixelperch.exe preview/pixelperch.exe
+          Copy-Item plus-preview.toml preview/data/config.toml
+          Copy-Item LICENSE preview/LICENSE.txt
+          Copy-Item plus-preview.toml preview/plus-preview.toml
+          @'
+          PixelPerch Plus - experimental portable preview (unsigned).
+          Original PixelPerch code is MIT licensed; see LICENSE.txt.
+          Close the original PixelPerch first. Extract into a new folder.
+          Do not replace an existing installation or run as administrator.
+          Start pixelperch.exe only after verifying the build source.
+          Automatic upstream update checks are disabled in the preset;
+          do not manually apply an upstream update to this preview.
+          This build has not been manually tested on a real desktop.
+          '@ | Set-Content preview/README.txt
+          Get-FileHash preview/pixelperch.exe -Algorithm SHA256 | Format-List | Out-String | Set-Content preview/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PixelPerch-Plus-Preview-x64
+          path: preview/
+          if-no-files-found: error
+          retention-days: 14
