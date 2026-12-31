@@ -28,6 +28,24 @@ jobs:
           cargo --version
       - name: Test
         run: cargo test --locked --quiet --features plus_preview
+      - name: Test local dashboard writer
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'plus-writer-test'
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          Copy-Item Set-Dashboard.ps1,dashboard.example.json $folder
+          $writer = Join-Path $folder 'Set-Dashboard.ps1'
+          & $writer -UpdatedAt '2026-01-01T00:00:00Z' -OrderedRevenue '123' -Roas '2.1'
+          $file = Join-Path $folder 'data/dashboard.json'
+          $snapshot = Get-Content $file -Raw | ConvertFrom-Json
+          if ($snapshot.metrics[0].value -ne '123' -or $null -ne $snapshot.metrics[1].value) { throw 'Unexpected snapshot' }
+          & $writer -UpdatedAt '2026-01-01T00:00:00Z' -OrderCount '1'
+          $snapshot = Get-Content $file -Raw | ConvertFrom-Json
+          if ($null -ne $snapshot.metrics[0].value -or $snapshot.metrics[2].value -ne '1') { throw 'Replacement failed' }
+          $hash = (Get-FileHash $file).Hash
+          $rejected = $false
+          try { & $writer -UpdatedAt 'not a date' } catch { $rejected = $true }
+          if (!$rejected -or $hash -ne (Get-FileHash $file).Hash) { throw 'Invalid update was not rejected safely' }
       - name: Build release binary
         run: cargo build --locked --release --features plus_preview
       - name: Assemble unsigned portable preview
@@ -39,6 +57,7 @@ jobs:
           Copy-Item LICENSE preview/LICENSE.txt
           Copy-Item plus-preview.toml preview/plus-preview.toml
           Copy-Item dashboard.example.json preview/dashboard.example.json
+          Copy-Item Set-Dashboard.ps1 preview/Set-Dashboard.ps1
           Copy-Item docs/plus-preview.md preview/PLUS-GUIDE.md
           @'
           PixelPerch Plus - experimental portable preview (unsigned).
@@ -47,7 +66,7 @@ jobs:
           Do not replace an existing installation or run as administrator.
           Start pixelperch.exe only after verifying the build source.
           The Plus preview disables upstream update installation and checks.
-          Optional local dashboard: see dashboard.example.json and docs/plus-preview.md.
+          Optional local dashboard: see Set-Dashboard.ps1 and PLUS-GUIDE.md.
           This build has not been manually tested on a real desktop.
           '@ | Set-Content preview/README.txt
           Get-FileHash preview/pixelperch.exe -Algorithm SHA256 | Format-List | Out-String | Set-Content preview/SHA256.txt

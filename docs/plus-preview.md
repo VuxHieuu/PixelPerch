@@ -18,7 +18,7 @@ The optional `[widgets] dashboard = true` flag opens a two-by-two dashboard in t
 
 The dashboard reads `data/dashboard.json` beside the executable (never the repository) only when opening the tab or pressing Try again. Copy `dashboard.example.json` there and replace the placeholder timestamp with the real source timestamp. Supply 1–4 metrics; values are strings or null, rendered as an em dash when unavailable. The timestamp must be RFC 3339, and the file is limited to 16 KiB. A malformed or missing file is shown as unavailable, not as zero. The example is a schema demonstration, not real sales data. Never place private business data, credentials or API tokens in the public fork.
 
-The real data exporter is a separate integration task. Do not treat the dashboard as live until an authorized local exporter writes the file. The app never uploads the snapshot, initiates commerce requests or collects credentials.
+For manual updates on Windows, open PowerShell in the extracted portable folder and run `.\Set-Dashboard.ps1`. Enter the source's actual timestamp and four values. Leave missing values blank. The writer validates input, uses a local atomic file replacement and never transmits the data. If Windows blocks the unsigned script, inspect it first and use your normal trusted-script policy; do not disable system-wide script security. The direct authenticated data exporter is a separate integration task. Do not treat the dashboard as live until an authorized local exporter writes the file. The app never uploads the snapshot, initiates commerce requests or collects credentials.
 
 ## Verification
 
