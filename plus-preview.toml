@@ -50,6 +50,9 @@ dashboard = true
 
 # Retain Windows' own taskbar while evaluating the new appearance.
 # The existing AI tab doubles as an opt-in work launcher via these links.
+[ai]
+order = ["chatgpt", "app:prompt:caption", "app:prompt:report", "app:prompt:care", "app:https://sheets.google.com/", "app:https://banhang.shopee.vn/", "app:https://seller-vn.tiktok.com/", "app:https://admin.shopify.com/"]
+
 [[ai.apps]]
 name = "Google Sheets"
 target = "https://sheets.google.com/"
@@ -65,3 +68,15 @@ target = "https://seller-vn.tiktok.com/"
 [[ai.apps]]
 name = "Shopify Admin"
 target = "https://admin.shopify.com/"
+
+[[ai.apps]]
+name = "Copy caption"
+target = "prompt:caption"
+
+[[ai.apps]]
+name = "Copy báo cáo"
+target = "prompt:report"
+
+[[ai.apps]]
+name = "Copy CSKH"
+target = "prompt:care"

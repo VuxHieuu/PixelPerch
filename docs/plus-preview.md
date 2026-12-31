@@ -8,6 +8,10 @@ Use the ZIP artifact from the successful **PixelPerch Plus - Windows Preview** r
 
 The three theme names are `plus-obsidian`, `plus-pearl`, and `plus-jade`. Choose them in Appearance or change the root `theme` key in `data/config.toml`. The AI tab includes four optional commerce shortcuts; they simply open public service homepages in your browser. They do not sign in, read account data or call AI APIs.
 
+## Offline AI prompt shortcuts
+
+The preview adds three **Copy** tiles to the AI tab: caption, report and customer care. Clicking one copies a generic Vietnamese template to the local clipboard, excluded from Windows clipboard history/cloud sync where supported. It does not open an AI service, paste automatically, read your account or send data. Open your preferred assistant separately, review the template and supply only information you are authorized to share. Disable or remove the three `prompt:` entries in the preset if not wanted. Unknown prompt IDs are not displayed.
+
 ## Local dashboard
 
 The optional `[widgets] dashboard = true` flag opens a two-by-two dashboard in the Widgets tab. **Back** reveals the unchanged original weather, drives and timer; reopening Widgets returns to the dashboard. Set the flag to false to keep the original view.

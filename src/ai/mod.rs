@@ -123,6 +123,16 @@ pub fn reordered(saved: &[String], shown: &[String]) -> Vec<String> {
     out
 }
 
+/// Fixed, offline templates. No arbitrary prompt targets and no network calls.
+pub fn prompt_text(target: &str) -> Option<&'static str> {
+    match target {
+        "prompt:caption" => Some("Viết 3 caption bán hàng tiếng Việt, tự nhiên, có CTA và hashtag phù hợp. Sản phẩm: [mô tả]. Ưu đãi: [nếu có]. Không tự bịa thông tin."),
+        "prompt:report" => Some("Tóm tắt báo cáo kinh doanh từ số liệu tôi cung cấp: doanh thu, số đơn, biến động, điểm mạnh, vấn đề và đề xuất. Ghi rõ dữ liệu thiếu; không tự tạo số liệu. Dữ liệu: [dán số liệu đã được phép chia sẻ]."),
+        "prompt:care" => Some("Soạn câu trả lời chăm sóc khách hàng tiếng Việt, lịch sự, ngắn gọn và hướng tới giải pháp. Tình huống: [mô tả đã ẩn thông tin cá nhân]. Không hứa điều chưa xác nhận."),
+        _ => None,
+    }
+}
+
 /// The tiles the AI tab shows: built-in ones not hidden and added ones that
 /// can be opened, in `cfg.order`, as many as there is room for.
 pub fn tiles(cfg: &AiCfg) -> Vec<Tile> {
@@ -134,6 +144,12 @@ pub fn tiles(cfg: &AiCfg) -> Vec<Tile> {
                 name: link.name.into(),
                 target: link.url.into(),
                 face: Face::Brand(link.brand),
+            }),
+            Entry::Own(_, app) if prompt_text(&app.target).is_some() => Some(Tile {
+                key: app_order_key(&app.target),
+                name: app.name.chars().take(MAX_NAME).collect(),
+                target: app.target.clone(),
+                face: Face::Site,
             }),
             Entry::Own(_, app) if opens(&app.target) => Some(Tile {
                 key: app_order_key(&app.target),
@@ -278,6 +294,20 @@ mod tests {
         assert!(!t.iter().any(|t| t.name == "Poe" || t.name == "Grok"));
         assert_eq!(t[12].face, Face::App(r"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude".into()));
         assert_eq!(t[13].face, Face::Site);
+    }
+
+    #[test]
+    fn fixed_prompts_are_copy_only_and_unknown_targets_are_not_tiles() {
+        let cfg = AiCfg {
+            apps: vec![app("Copy caption", "prompt:caption"), app("Invalid", "prompt:unknown")],
+            ..Default::default()
+        };
+        let list = tiles(&cfg);
+        assert_eq!(list.len(), LINKS.len() + 1);
+        assert_eq!(list.last().unwrap().target, "prompt:caption");
+        assert!(prompt_text("prompt:caption").unwrap().contains("[mô tả]"));
+        assert!(!opens("prompt:caption"));
+        assert!(prompt_text("prompt:unknown").is_none());
     }
 
     #[test]

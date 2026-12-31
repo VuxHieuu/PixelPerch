@@ -173,7 +173,13 @@ fn same_area(a: RectF, b: RectF) -> bool {
 impl AiPanel {
     fn open_tile(&self, index: usize, ctx: &mut Ctx) {
         if let Some(item) = self.tiles.get(index) {
-            if super::is_site(&item.target) {
+            if let Some(template) = super::prompt_text(&item.target) {
+                // Explicit user click only; never paste or send to an AI service.
+                if let Err(e) = crate::clipboard::watch::write(ctx.hwnd, crate::clipboard::watch::Payload::Text(template), true) {
+                    crate::log::debug(&format!("ai: prompt copy failed: {e}"));
+                    return;
+                }
+            } else if super::is_site(&item.target) {
                 system::open(&item.target);
             } else if super::opens(&item.target) && !crate::taskbar::pins::invoke_item(&item.target) {
                 crate::log::debug("ai: the app did not start");
@@ -287,6 +293,7 @@ impl AiPanel {
                 Some(bmp) => p.scaled_image(&bmp, logo),
                 None => p.icon(GLYPH_APP, logo, 22.0 + lift, theme.subtext),
             },
+            Face::Site if super::prompt_text(&item.target).is_some() => p.icon('\u{E8C8}', logo, 22.0 + lift, theme.accent),
             Face::Site => p.icon(GLYPH_SITE, logo, 22.0 + lift, theme.text),
         }
         let name = TextStyle { size: 11.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };

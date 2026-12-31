@@ -1436,7 +1436,8 @@ speed = \"quick\"
         assert!(!original.widgets.dashboard);
         assert!(preview.widgets.dashboard);
         assert_eq!(preview.theme, "plus-obsidian");
-        assert_eq!(preview.ai.apps.len(), 4);
+        assert_eq!(preview.ai.apps.len(), 7);
+        assert_eq!(crate::ai::tiles(&preview.ai).len(), crate::ai::MAX_TILES);
         assert!(!preview.general.updates);
         assert!(!preview.general.start_with_windows);
     }
