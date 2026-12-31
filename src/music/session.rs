@@ -133,6 +133,11 @@ fn datetime_to_tick_ms(universal: i64) -> u64 {
 impl MusicService {
     pub fn start(tx: EventSender) -> Self {
         let shared = Arc::new(Shared { tx, state: Mutex::new(State::default()), shown: Mutex::new(Shown::default()) });
+        // Emergency compatibility mode: do not initialise the Windows media
+        // manager at all. Other Plus features remain available.
+        if cfg!(feature = "plus_preview") && std::env::var("PIXELPERCH_PLUS_DISABLE_MEDIA").as_deref() == Ok("1") {
+            return MusicService { shared };
+        }
         let weak = Arc::downgrade(&shared);
         if let Ok(mut live) = LIVE.lock() {
             *live = Some(weak.clone());
@@ -283,10 +288,17 @@ fn refresh(weak: &Weak<Shared>) {
     let mut kept = Vec::with_capacity(list.len());
     let mut old = std::mem::take(&mut st.sessions);
     for s in list {
+        let id = s.SourceAppUserModelId().map(|h| h.to_string_lossy()).unwrap_or_default();
+        // The Apple Music Windows app can lose its store session while Plus
+        // tracks it. Skip it before subscribing, reading playback/art, or
+        // forwarding commands; leave other players and upstream unchanged.
+        if !session_allowed(&id, cfg!(feature = "plus_preview")) {
+            continue;
+        }
         let t = match old.iter().position(|t| t.session == s) {
             Some(i) => old.swap_remove(i),
             None => Tracked {
-                id: s.SourceAppUserModelId().map(|h| h.to_string_lossy()).unwrap_or_default(),
+                id,
                 tokens: subscribe(&s, weak),
                 session: s,
                 playing: false,
@@ -390,6 +402,12 @@ fn wants_art_retry(st: &mut State) -> bool {
 /// the album empty, which hides the song from the lyrics search. Only spaced
 /// em or en dashes split it, so a name like "AC-DC" stays whole.
 const APPLE_MUSIC_ID: &str = "applemusic";
+
+/// Exclude Apple Music in the Plus compatibility build only. Unknown IDs
+/// are also excluded in Plus so we never subscribe to an unidentified app.
+fn session_allowed(app_id: &str, plus: bool) -> bool {
+    !plus || (!app_id.is_empty() && !app_id.to_ascii_lowercase().contains(APPLE_MUSIC_ID))
+}
 const APPLE_SEPARATORS: [&str; 2] = [" \u{2014} ", " \u{2013} "];
 
 /// The artist and album, told apart when the app ran them together.
@@ -503,6 +521,17 @@ mod tests {
     use super::*;
 
     const APPLE: &str = "AppleInc.AppleMusicWin_nzyj5cx40ttqa!App";
+
+    #[test]
+    fn plus_does_not_track_apple_music_but_keeps_other_players() {
+        assert!(!session_allowed(APPLE, true));
+        assert!(!session_allowed("APPLEMusic.exe", true));
+        assert!(!session_allowed("", true));
+        assert!(session_allowed("Spotify.exe", true));
+        assert!(session_allowed("Microsoft.MicrosoftEdge", true));
+        assert!(session_allowed(APPLE, false));
+        assert!(session_allowed("", false));
+    }
 
     #[test]
     fn timeline_falls_back_to_seek_bounds_when_end_time_is_zero() {
