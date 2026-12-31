@@ -419,6 +419,9 @@ impl Panel for NotifPanel {
         self.cards.clear();
         match self.access {
             Access::NoIdentity => {
+                if cfg!(feature = "plus_preview") && !cfg!(feature = "plus_notifications") {
+                    return self.draw_message(p, area, tr("Notification access is off"), tr("Not available"));
+                }
                 self.draw_message(p, RectF { h: area.h - 40.0, ..area }, tr("Notifications need your permission"), tr("Windows asks once; PixelPerch then restarts"));
                 let accent = p.theme.accent;
                 let ink = Rgba(0x10, 0x10, 0x12, 0xFF);

@@ -2383,7 +2383,16 @@ impl App {
     fn on_identity(&mut self, how: &Outcome) {
         match how {
             // It counts from the next start on.
-            Outcome::Done => self.run_tray(TrayCommand::Restart),
+            Outcome::Done => {
+                if cfg!(feature = "plus_notifications") {
+                    // The setup button is the explicit opt-in. The native Windows
+                    // notification access prompt still decides whether reading is allowed.
+                    if let Err(e) = crate::settings::edit::save_key("notifications", "enabled", "true") {
+                        log::debug(&format!("notification preference: {e}"));
+                    }
+                }
+                self.run_tray(TrayCommand::Restart);
+            }
             Outcome::Declined => self.note(GLYPH_BELL_OFF, tr("Not set up"), tr("Permission wasn't given")),
             Outcome::Failed(e) => self.push_popup(PopupKind::Error(trf("Notifications couldn't be set up: {}", &[e]))),
         }

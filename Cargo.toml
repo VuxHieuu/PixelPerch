@@ -25,6 +25,8 @@ rrule = "0.14.0"
 store = []
 # Experimental fork: never install updates from upstream.
 plus_preview = []
+# Separate signed sparse package built only by the Plus Windows workflow.
+plus_notifications = ["plus_preview"]
 
 [build-dependencies]
 embed-resource = "3.0.12"

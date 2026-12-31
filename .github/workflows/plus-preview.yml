@@ -44,10 +44,13 @@ jobs:
           $rejected = $false
           try { & $writer -UpdatedAt 'not a date' } catch { $rejected = $true }
           if (!$rejected -or $hash -ne (Get-FileHash $file).Hash) { throw 'Invalid update was not rejected safely' }
+      - name: Build separate signed Plus notification package
+        shell: pwsh
+        run: .\scripts\make-plus-package.ps1
       - name: Test
-        run: cargo test --locked --quiet --features plus_preview
+        run: cargo test --locked --quiet --features plus_notifications
       - name: Build release binary
-        run: cargo build --locked --release --features plus_preview
+        run: cargo build --locked --release --features plus_notifications
       - name: Assemble unsigned portable preview
         shell: pwsh
         run: |
@@ -59,6 +62,8 @@ jobs:
           Copy-Item dashboard.example.json preview/dashboard.example.json
           Copy-Item Set-Dashboard.ps1 preview/Set-Dashboard.ps1
           Copy-Item docs/plus-preview.md preview/PLUS-GUIDE.md
+          New-Item -ItemType Directory -Force preview/notification-identity | Out-Null
+          Copy-Item package/plus-preview.msix,package/plus-preview.cer preview/notification-identity/
           @'
           PixelPerch Plus - experimental portable preview (unsigned).
           Original PixelPerch code is MIT licensed; see LICENSE.txt.
@@ -66,7 +71,9 @@ jobs:
           Do not replace an existing installation or run as administrator.
           Start pixelperch.exe only after verifying the build source.
           The Plus preview disables upstream setup/uninstall, update checks and cleanup,
-          notification registration and startup registry writes. Clipboard history is off.
+          and startup registry writes. Clipboard history is off.
+          Optional notifications: click Set up; Windows asks for administrator consent to trust
+          the separately signed Plus notification package, then notification access. No upstream identity is changed.
           Optional local dashboard: see Set-Dashboard.ps1 and PLUS-GUIDE.md.
           This build has not been manually tested on a real desktop.
           '@ | Set-Content preview/README.txt

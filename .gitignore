@@ -7,3 +7,6 @@
 __pycache__/
 # Never commit local portable state or business snapshots.
 /data/
+# Generated one-use Plus notification package and public certificate.
+/package/plus-preview.msix
+/package/plus-preview.cer

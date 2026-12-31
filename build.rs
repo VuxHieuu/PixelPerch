@@ -11,7 +11,10 @@ fn main() {
     println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
     let store = std::env::var_os("CARGO_FEATURE_STORE").is_some();
     let arm = std::env::var("CARGO_CFG_TARGET_ARCH").is_ok_and(|a| a == "aarch64");
-    let rc = if store || arm { other_resources(store, arm) } else { "res/app.rc".into() };
+    let plus = std::env::var_os("CARGO_FEATURE_PLUS_NOTIFICATIONS").is_some();
+    assert!(!plus || (!store && !arm), "Plus notification identity is Windows x64 only");
+    println!("cargo:rerun-if-changed=res/plus-app.manifest");
+    let rc = if store || arm || plus { other_resources(store, arm, plus) } else { "res/app.rc".into() };
     embed_resource::compile(rc, embed_resource::NONE)
         .manifest_required()
         .expect("failed to compile res/app.rc");
@@ -19,10 +22,10 @@ fn main() {
 
 /// The resources with another manifest. The Store's package gives the app its
 /// identity, so its manifest names no other package; ARM's names its processor.
-fn other_resources(store: bool, arm: bool) -> std::path::PathBuf {
+fn other_resources(store: bool, arm: bool, plus: bool) -> std::path::PathBuf {
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
     let here = std::env::current_dir().expect("the project's folder");
-    let manifest = std::fs::read_to_string("res/app.manifest").expect("app.manifest");
+    let manifest = std::fs::read_to_string(if plus { "res/plus-app.manifest" } else { "res/app.manifest" }).expect("app.manifest");
     let kept: Vec<&str> = manifest.lines().filter(|l| !(store && l.trim_start().starts_with("<msix "))).collect();
     assert_eq!(kept.len() + usize::from(store), manifest.lines().count(), "one <msix> line");
     let (x64, arm64) = ("processorArchitecture=\"amd64\"", "processorArchitecture=\"arm64\"");

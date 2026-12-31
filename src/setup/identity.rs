@@ -35,6 +35,12 @@ struct Signed {
 
 /// The one for this PC. Windows 10 and ARM have a certificate of their own,
 /// so that nobody on Windows 11 is asked for an administrator again.
+#[cfg(feature = "plus_notifications")]
+fn ours() -> &'static Signed {
+    &Signed { package: include_bytes!("../../package/plus-preview.msix"), certificate: include_bytes!("../../package/plus-preview.cer") }
+}
+
+#[cfg(not(feature = "plus_notifications"))]
 fn ours() -> &'static Signed {
     #[cfg(target_arch = "aarch64")]
     return &Signed { package: include_bytes!("../../package/pixelperch-arm64.msix"), certificate: include_bytes!("../../package/pixelperch-others.cer") };
@@ -47,11 +53,24 @@ fn ours() -> &'static Signed {
 }
 
 /// As in package\content\AppxManifest.xml, the same for all.
+#[cfg(not(feature = "plus_notifications"))]
 const NAME: &str = "PixelPerch.Personal";
+#[cfg(not(feature = "plus_notifications"))]
 const PUBLISHER: &str = "CN=PixelPerch Dev";
+#[cfg(not(feature = "plus_notifications"))]
 const VERSION: (u16, u16, u16, u16) = (1, 0, 2, 0);
-/// Part of the certificate's subject.
+#[cfg(not(feature = "plus_notifications"))]
 const SUBJECT: PCWSTR = w!("PixelPerch Dev");
+
+// Separate package family and certificate; never touch the upstream identity.
+#[cfg(feature = "plus_notifications")]
+const NAME: &str = "PixelPerchPlus.Personal";
+#[cfg(feature = "plus_notifications")]
+const PUBLISHER: &str = "CN=PixelPerch Plus Preview";
+#[cfg(feature = "plus_notifications")]
+const VERSION: (u16, u16, u16, u16) = (1, 0, 0, 0);
+#[cfg(feature = "plus_notifications")]
+const SUBJECT: PCWSTR = w!("PixelPerch Plus Preview");
 
 /// In front of the name in the manifest, and the two ends it can have.
 const NAMED: &[u8] = b"packageName=\"PixelPerch.";
@@ -147,6 +166,12 @@ pub fn trusted() -> bool {
 /// so nothing else can be slipped in.
 pub fn trust(on: bool) -> Result<()> {
     let s = Store::open(true)?;
+    // The explicit Plus setup may trust only its own embedded certificate.
+    // Never clear certificates, including earlier Plus or upstream certificates.
+    if cfg!(feature = "plus_notifications") {
+        if !on { return Err(Error::new(HRESULT(-1), "Plus does not remove certificates automatically.")); }
+        return unsafe { CertAddEncodedCertificateToStore(Some(s.0), X509_ASN_ENCODING, ours().certificate, CERT_STORE_ADD_REPLACE_EXISTING, None) };
+    }
     s.clear()?;
     if on { unsafe { CertAddEncodedCertificateToStore(Some(s.0), X509_ASN_ENCODING, ours().certificate, CERT_STORE_ADD_REPLACE_EXISTING, None) } } else { Ok(()) }
 }
@@ -193,10 +218,15 @@ fn same_folder(a: &str, b: &str) -> bool {
 }
 
 fn add(dir: &Path) -> Result<()> {
-    for p in registered() {
+    let existing = registered();
+    if cfg!(feature = "plus_notifications") && !existing.is_empty() {
+        return Err(Error::new(HRESULT(-1), "PixelPerch Plus is already registered in another folder or version. Use that folder, or remove only PixelPerch Plus in Windows Settings before registering this one."));
+    }
+    for p in existing {
         PackageManager::new()?.RemovePackageAsync(&p.Id()?.FullName()?)?.join()?;
     }
-    let (file, held) = super::install::stage_temp("PixelPerch.msix", ours().package).map_err(|e| Error::new(HRESULT(-1), e.to_string()))?;
+    let filename = if cfg!(feature = "plus_notifications") { "PixelPerchPlus.msix" } else { "PixelPerch.msix" };
+    let (file, held) = super::install::stage_temp(filename, ours().package).map_err(|e| Error::new(HRESULT(-1), e.to_string()))?;
     let uri = |p: &Path| Uri::CreateUri(&HSTRING::from(crate::tools::libre::address(p)));
     let done = (|| {
         let how = AddPackageOptions::new()?;
@@ -214,7 +244,7 @@ fn add(dir: &Path) -> Result<()> {
 /// Gives the exe in `dir` its identity; it counts from its next start on.
 /// `ask`: an administrator may be asked for.
 pub fn register(dir: &Path, ask: bool) -> Outcome {
-    if cfg!(feature = "plus_preview") { return Outcome::Declined; }
+    if cfg!(feature = "plus_preview") && !cfg!(feature = "plus_notifications") { return Outcome::Declined; }
     if crate::store::STORE || registered().iter().any(|p| is_current(p, dir)) {
         return Outcome::Done;
     }
@@ -225,11 +255,19 @@ pub fn register(dir: &Path, ask: bool) -> Outcome {
 /// isn't enough then: the program may carry the setup's name (#253), or
 /// Windows has lost track of the package, so it is registered again.
 pub fn set_up(exe: &Path) -> Outcome {
-    if cfg!(feature = "plus_preview") { return Outcome::Declined; }
+    if cfg!(feature = "plus_preview") && !cfg!(feature = "plus_notifications") { return Outcome::Declined; }
     if crate::store::STORE {
         return Outcome::Done;
     }
     let dir = exe.parent().unwrap_or(exe);
+    if cfg!(feature = "plus_notifications") {
+        // This portable binary already carries the separate real Plus identity.
+        // Do not patch the exe or use upstream installer paths.
+        if !exe.file_name().is_some_and(|n| n.eq_ignore_ascii_case("pixelperch.exe")) {
+            return Outcome::Failed("Keep the executable named pixelperch.exe in its extracted Plus folder.".into());
+        }
+        return register(dir, true);
+    }
     match super::install::become_app(exe) {
         Ok(true) => register(dir, true),
         Ok(false) => give(dir, true),
@@ -238,6 +276,9 @@ pub fn set_up(exe: &Path) -> Outcome {
 }
 
 fn give(dir: &Path, ask: bool) -> Outcome {
+    if cfg!(feature = "plus_notifications") && !registered().is_empty() {
+        return Outcome::Failed("PixelPerch Plus is already registered in another folder or version. Use that folder or remove only PixelPerch Plus in Windows Settings.".into());
+    }
     if !trusted() {
         match ask.then(|| as_admin(super::TRUST)) {
             Some(Outcome::Done) => {}
@@ -281,11 +322,19 @@ mod tests {
 
     #[test]
     fn the_package_is_the_one_in_the_manifest() {
-        let m = include_str!("../../package/content/AppxManifest.xml");
+        let m = if cfg!(feature = "plus_notifications") {
+            include_str!("../../package/plus/AppxManifest.xml")
+        } else {
+            include_str!("../../package/content/AppxManifest.xml")
+        };
         let (a, b, c, d) = VERSION;
         assert!(m.contains(&format!("Name=\"{NAME}\" Publisher=\"{PUBLISHER}\" Version=\"{a}.{b}.{c}.{d}\"")));
         // The installed exe's manifest must name the same one.
-        let exe = belonging(include_bytes!("../../res/app.manifest"), true).unwrap();
+        let exe = if cfg!(feature = "plus_notifications") {
+            include_bytes!("../../res/plus-app.manifest").to_vec()
+        } else {
+            belonging(include_bytes!("../../res/app.manifest"), true).unwrap()
+        };
         assert!(String::from_utf8(exe).unwrap().contains(&format!("publisher=\"{PUBLISHER}\" packageName=\"{NAME}\"")));
         assert!(PUBLISHER.ends_with(&unsafe { SUBJECT.to_string() }.unwrap()));
     }

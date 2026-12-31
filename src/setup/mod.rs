@@ -54,10 +54,17 @@ pub fn job(exe: &Path, args: &[String]) -> Option<Job> {
     }
 }
 
+/// In a preview, the only permitted setup action is trusting its separate
+/// embedded certificate after the user has explicitly accepted Windows UAC.
+fn allows_job(job: &Job) -> bool {
+    !cfg!(feature = "plus_preview") || (cfg!(feature = "plus_notifications") && matches!(job, Job::Trust(true)))
+}
+
 /// Does it; the exit code.
 pub fn run(job: Job) -> i32 {
-    // Never install, update, uninstall or alter trust from the unsigned preview.
-    if cfg!(feature = "plus_preview") { return 1; }
+    // Keep all upstream setup modes disabled. Only the separate notification
+    // package's explicit, UAC-confirmed trust action is available to Plus.
+    if !allows_job(&job) { return 1; }
     // What is loaded later comes from System32 too (see build.rs).
     if let Err(e) = unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) } {
         log::debug(&format!("setup: {e}"));
@@ -91,6 +98,16 @@ mod tests {
 
     fn asked(exe: &str, args: &[&str]) -> Option<Job> {
         job(Path::new(exe), &args.iter().map(|a| a.to_string()).collect::<Vec<_>>())
+    }
+
+    #[cfg(feature = "plus_preview")]
+    #[test]
+    fn preview_never_allows_upstream_setup_or_untrust() {
+        assert!(!allows_job(&Job::Install));
+        assert!(!allows_job(&Job::Uninstall));
+        assert!(!allows_job(&Job::Update(PathBuf::from("D:\\P"))));
+        assert!(!allows_job(&Job::Trust(false)));
+        assert_eq!(allows_job(&Job::Trust(true)), cfg!(feature = "plus_notifications"));
     }
 
     #[test]
