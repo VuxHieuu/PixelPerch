@@ -287,12 +287,14 @@ fn refresh(weak: &Weak<Shared>) {
     let list: Vec<Session> = manager.GetSessions().map(|v| v.into_iter().collect()).unwrap_or_default();
     let mut kept = Vec::with_capacity(list.len());
     let mut old = std::mem::take(&mut st.sessions);
+    // Keep normal playback integration available. Excluding Apple Music is a
+    // temporary opt-in diagnostic if the Windows store-session issue returns.
+    let skip_apple = cfg!(feature = "plus_preview") && std::env::var("PIXELPERCH_PLUS_SKIP_APPLE_MUSIC").is_ok_and(|v| v == "1");
     for s in list {
         let id = s.SourceAppUserModelId().map(|h| h.to_string_lossy()).unwrap_or_default();
-        // The Apple Music Windows app can lose its store session while Plus
-        // tracks it. Skip it before subscribing, reading playback/art, or
-        // forwarding commands; leave other players and upstream unchanged.
-        if !session_allowed(&id, cfg!(feature = "plus_preview")) {
+        // In diagnostic mode skip before subscribing, reading playback/art,
+        // or forwarding commands; leave other players and upstream unchanged.
+        if !session_allowed(&id, skip_apple) {
             continue;
         }
         let t = match old.iter().position(|t| t.session == s) {
@@ -403,10 +405,10 @@ fn wants_art_retry(st: &mut State) -> bool {
 /// em or en dashes split it, so a name like "AC-DC" stays whole.
 const APPLE_MUSIC_ID: &str = "applemusic";
 
-/// Exclude Apple Music in the Plus compatibility build only. Unknown IDs
-/// are also excluded in Plus so we never subscribe to an unidentified app.
-fn session_allowed(app_id: &str, plus: bool) -> bool {
-    !plus || (!app_id.is_empty() && !app_id.to_ascii_lowercase().contains(APPLE_MUSIC_ID))
+/// Exclude Apple Music only in explicitly selected Plus diagnostic mode.
+/// Unknown IDs are excluded as well in that mode.
+fn session_allowed(app_id: &str, skip_apple: bool) -> bool {
+    !skip_apple || (!app_id.is_empty() && !app_id.to_ascii_lowercase().contains(APPLE_MUSIC_ID))
 }
 const APPLE_SEPARATORS: [&str; 2] = [" \u{2014} ", " \u{2013} "];
 
@@ -523,7 +525,7 @@ mod tests {
     const APPLE: &str = "AppleInc.AppleMusicWin_nzyj5cx40ttqa!App";
 
     #[test]
-    fn plus_does_not_track_apple_music_but_keeps_other_players() {
+    fn diagnostic_mode_skips_apple_music_but_keeps_other_players() {
         assert!(!session_allowed(APPLE, true));
         assert!(!session_allowed("APPLEMusic.exe", true));
         assert!(!session_allowed("", true));
