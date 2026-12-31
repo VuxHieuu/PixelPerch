@@ -26,8 +26,6 @@ jobs:
           rustup default stable
           rustc --version
           cargo --version
-      - name: Test
-        run: cargo test --locked --quiet --features plus_preview
       - name: Test local dashboard writer
         shell: pwsh
         run: |
@@ -46,6 +44,8 @@ jobs:
           $rejected = $false
           try { & $writer -UpdatedAt 'not a date' } catch { $rejected = $true }
           if (!$rejected -or $hash -ne (Get-FileHash $file).Hash) { throw 'Invalid update was not rejected safely' }
+      - name: Test
+        run: cargo test --locked --quiet --features plus_preview
       - name: Build release binary
         run: cargo build --locked --release --features plus_preview
       - name: Assemble unsigned portable preview

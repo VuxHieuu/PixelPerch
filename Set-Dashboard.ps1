@@ -57,7 +57,8 @@ $temp = Join-Path $data ('.dashboard-' + [Guid]::NewGuid().ToString('N') + '.tmp
 try {
     [IO.File]::WriteAllText($temp, $json, $utf8)
     if ([IO.File]::Exists($destination)) {
-        [IO.File]::Replace($temp, $destination, $null)
+        # PowerShell coerces $null to an empty string for a .NET string parameter.
+        [IO.File]::Replace($temp, $destination, [NullString]::Value)
     } else {
         [IO.File]::Move($temp, $destination)
     }
