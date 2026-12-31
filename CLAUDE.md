@@ -7,6 +7,10 @@ program of about 3 MB, no framework, no web view. The
 and what to watch out for. Keep it true: when you change something described
 here, change it here too.
 
+## Plus preview fork
+
+The `pixelperch-plus` branch is an experimental independent fork. Its optional dashboard (`src/widgets/dashboard.rs`, `widgets.dashboard`) loads bounded `data/dashboard.json` snapshots off the UI thread and never sends them online. Back restores the original widgets. The `plus_preview` Cargo feature disables upstream updates, and `.github/workflows/plus-preview.yml` builds an unsigned test artifact only. See [docs/plus-preview.md](docs/plus-preview.md). Keep the MIT licence and do not commit local snapshots or tokens.
+
 ## Commands
 
 ```powershell

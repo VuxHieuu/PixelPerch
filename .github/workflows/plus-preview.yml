@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: plus-preview
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   preview:
@@ -27,9 +27,9 @@ jobs:
           rustc --version
           cargo --version
       - name: Test
-        run: cargo test --locked --quiet
+        run: cargo test --locked --quiet --features plus_preview
       - name: Build release binary
-        run: cargo build --locked --release
+        run: cargo build --locked --release --features plus_preview
       - name: Assemble unsigned portable preview
         shell: pwsh
         run: |
@@ -38,14 +38,16 @@ jobs:
           Copy-Item plus-preview.toml preview/data/config.toml
           Copy-Item LICENSE preview/LICENSE.txt
           Copy-Item plus-preview.toml preview/plus-preview.toml
+          Copy-Item dashboard.example.json preview/dashboard.example.json
+          Copy-Item docs/plus-preview.md preview/PLUS-GUIDE.md
           @'
           PixelPerch Plus - experimental portable preview (unsigned).
           Original PixelPerch code is MIT licensed; see LICENSE.txt.
           Close the original PixelPerch first. Extract into a new folder.
           Do not replace an existing installation or run as administrator.
           Start pixelperch.exe only after verifying the build source.
-          Automatic upstream update checks are disabled in the preset;
-          do not manually apply an upstream update to this preview.
+          The Plus preview disables upstream update installation and checks.
+          Optional local dashboard: see dashboard.example.json and docs/plus-preview.md.
           This build has not been manually tested on a real desktop.
           '@ | Set-Content preview/README.txt
           Get-FileHash preview/pixelperch.exe -Algorithm SHA256 | Format-List | Out-String | Set-Content preview/SHA256.txt

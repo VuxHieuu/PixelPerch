@@ -1,0 +1,22 @@
+{
+  "title": "Báo cáo bán hàng",
+  "updated_at": "2000-01-01T00:00:00+07:00",
+  "metrics": [
+    {
+      "label": "Doanh thu lên đơn",
+      "value": null
+    },
+    {
+      "label": "Doanh thu thành công",
+      "value": null
+    },
+    {
+      "label": "Số đơn hàng",
+      "value": null
+    },
+    {
+      "label": "ROAS",
+      "value": null
+    }
+  ]
+}

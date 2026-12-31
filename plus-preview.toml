@@ -44,6 +44,10 @@ text = "#F1F8F5"
 subtext = "#C3DAD3"
 accent = "#8EE7C1"
 
+# Open the local dashboard first; Back restores original Widgets.
+[widgets]
+dashboard = true
+
 # Retain Windows' own taskbar while evaluating the new appearance.
 # The existing AI tab doubles as an opt-in work launcher via these links.
 [[ai.apps]]

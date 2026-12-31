@@ -66,7 +66,7 @@ fn folder() -> PathBuf {
 pub fn sync(by_itself: bool, tx: &EventSender) {
     // The Store's copy needs it too, to start again after a restore.
     TO_APP.set(Some(tx.clone()));
-    if STORE {
+    if STORE || cfg!(feature = "plus_preview") {
         return;
     }
     THREAD.with_borrow_mut(|t| {
@@ -88,6 +88,7 @@ pub fn status() -> Status {
 
 /// The user wants to know now.
 pub fn check_now() {
+    if cfg!(feature = "plus_preview") { return; }
     if STORE {
         return crate::controls::system::open("ms-windows-store://downloadsandupdates");
     }
@@ -177,6 +178,7 @@ fn look(ready: &Option<Offer>) -> Result<Status, String> {
 /// Starts the fetched setup; it waits for this program to end, takes its
 /// place and starts it again.
 pub fn install() -> Result<(), String> {
+    if cfg!(feature = "plus_preview") { return Err(tr("There is no update").into()); }
     let Status::Ready(offer) = status() else { return Err(tr("There is no update").into()) };
     // Once more: it has been lying there.
     let Some(file) = fetched(&offer) else {

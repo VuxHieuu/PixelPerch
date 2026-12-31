@@ -69,6 +69,10 @@ New in 1.4.2: **[Start, Search and Alt+Tab](#its-own-start-search-and-alttab)**.
 [Questions](#questions) · [Build it yourself](#build-it-yourself) · [Contributing](#contributing) ·
 [Sponsors](#sponsors) · [Licence](#licence)
 
+## Plus preview fork
+
+For the independent experimental branch, see [the Plus preview guide](docs/plus-preview.md). The upstream downloads below are not Plus builds.
+
 ## Install
 
 There are two ways. Pick one, not both: only one copy runs at a time, and each

@@ -945,6 +945,8 @@ pub struct ScreenTimeCfg {
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct WidgetsCfg {
+    /// Open the optional local Plus dashboard before the original widgets.
+    pub dashboard: bool,
     /// The town whose weather to show; none is asked for while empty.
     pub place: String,
     pub units: TempUnit,
@@ -1425,6 +1427,18 @@ speed = \"quick\"
         assert_eq!(c.clipboard.max_items, 200);
         assert_eq!(c.island.collapsed_w, 200.0);
         assert_eq!(c.island.shape, Shape::Hanging);
+    }
+
+    #[test]
+    fn the_plus_preview_preset_loads_without_changing_upstream_defaults() {
+        let original = parse("").unwrap();
+        let preview = parse(include_str!("../../plus-preview.toml")).unwrap();
+        assert!(!original.widgets.dashboard);
+        assert!(preview.widgets.dashboard);
+        assert_eq!(preview.theme, "plus-obsidian");
+        assert_eq!(preview.ai.apps.len(), 4);
+        assert!(!preview.general.updates);
+        assert!(!preview.general.start_with_windows);
     }
 
     #[test]

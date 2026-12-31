@@ -6,6 +6,7 @@ use windows::Foundation::Numerics::Vector2;
 use windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows::Win32::UI::WindowsAndMessaging::MB_ICONINFORMATION;
 
+use super::dashboard::{self, Snapshot};
 use super::drives::{self, Drive, LINE_H};
 use super::sky::{self, Sky};
 use super::timer::{self, State, Timer, left_text, now_ms};
@@ -79,6 +80,8 @@ pub enum WidgetAction {
     Stop,
     /// Show this drive in File Explorer.
     OpenDrive(char),
+    RefreshDashboard,
+    BackToWidgets,
 }
 
 #[derive(Default)]
@@ -99,6 +102,10 @@ pub struct WidgetsPanel {
     drives: Vec<Drive>,
     timer: Timer,
     popups: Vec<PopupKind>,
+    show_dashboard: bool,
+    dashboard_request: u64,
+    dashboard_waiting: bool,
+    dashboard: Option<Snapshot>,
 }
 
 fn faint(c: Rgba, a: u8) -> Rgba {
@@ -209,6 +216,48 @@ impl WidgetsPanel {
         self.asked = Some(now_ms());
         self.waiting = true;
         weather::fetch(self.place.clone(), ctx.tx.clone());
+    }
+
+    fn refresh_dashboard(&mut self, ctx: &Ctx) {
+        if self.dashboard_waiting { return; }
+        self.dashboard_request = self.dashboard_request.wrapping_add(1);
+        self.dashboard = None;
+        self.dashboard_waiting = true;
+        dashboard::fetch(self.dashboard_request, ctx.tx.clone());
+    }
+
+    fn draw_dashboard(&self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
+        let theme = p.theme.clone();
+        let top = RectF { h: 26.0, ..area };
+        let back = RectF { x: top.x + top.w - 70.0, w: 70.0, ..top };
+        let reload = RectF { x: back.x - 88.0, w: 82.0, ..top };
+        let head = RectF { w: (reload.x - top.x - 8.0).max(0.0), ..top };
+        p.text(self.dashboard.as_ref().map_or(tr("Widgets"), |s| s.title.as_str()), head, &style(15.0, 600, theme.text));
+        for (r, action, label) in [
+            (reload, WidgetAction::RefreshDashboard, tr("Try again")),
+            (back, WidgetAction::BackToWidgets, tr("Back")),
+        ] {
+            button(p, r, action, hits);
+            p.text(label, r.inset(4.0), &TextStyle { align: Align::Center, ..style(11.0, 600, theme.text) });
+        }
+        let body = RectF { y: area.y + 32.0, h: (area.h - 52.0).max(0.0), ..area };
+        let Some(data) = &self.dashboard else {
+            let message = if self.dashboard_waiting { tr("Working on it…") } else { tr("Not available") };
+            p.text(message, RectF { h: 24.0, ..body }, &style(15.0, 600, theme.text));
+            p.text("data/dashboard.json", RectF { y: body.y + 30.0, h: 22.0, ..body }, &style(12.0, 400, theme.subtext));
+            return;
+        };
+        let width = ((body.w - GAP) / 2.0).max(0.0);
+        let height = ((body.h - GAP) / 2.0).max(0.0);
+        for (i, metric) in data.metrics.iter().enumerate() {
+            let r = RectF { x: body.x + (i % 2) as f32 * (width + GAP), y: body.y + (i / 2) as f32 * (height + GAP), w: width, h: height };
+            p.round_rect(r, RADIUS, faint(theme.text, TILE_ALPHA));
+            let inner = r.inset(10.0);
+            let label_h = 18.0_f32.min(inner.h.max(0.0));
+            p.text(&metric.label, RectF { h: label_h, ..inner }, &style(12.0, 500, theme.subtext));
+            p.text(metric.value.as_deref().unwrap_or("—"), RectF { y: inner.y + label_h, h: (inner.h - label_h).max(0.0), ..inner }, &style(22.0, 600, theme.text));
+        }
+        p.text(&format!("{}: {}", tr("Updated"), data.updated_at), RectF { y: area.y + area.h - 18.0, h: 18.0, ..area }, &style(10.0, 400, theme.subtext));
     }
 
     fn stop_editing(&mut self) {
@@ -404,16 +453,29 @@ impl Panel for WidgetsPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        self.show_dashboard = ctx.cfg.widgets.dashboard;
+        if self.show_dashboard {
+            self.refresh_dashboard(ctx);
+            return;
+        }
         self.follow(ctx);
         self.ask(ctx);
         self.drives = drives::read();
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
+        self.show_dashboard = false;
+        self.dashboard_request = self.dashboard_request.wrapping_add(1);
+        self.dashboard_waiting = false;
+        self.dashboard = None;
         self.stop_editing();
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
+        if self.show_dashboard {
+            self.draw_dashboard(p, area, hits);
+            return;
+        }
         let (weather, drives, timer) = columns(area);
         self.draw_weather(p, weather, hits);
         self.draw_drives(p, drives, hits);
@@ -423,6 +485,18 @@ impl Panel for WidgetsPanel {
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
         let Action::Widget(a) = a else { return false };
         match a {
+            WidgetAction::RefreshDashboard => {
+                if self.show_dashboard { self.refresh_dashboard(ctx); }
+            }
+            WidgetAction::BackToWidgets => {
+                self.show_dashboard = false;
+                self.dashboard_request = self.dashboard_request.wrapping_add(1);
+                self.dashboard_waiting = false;
+                self.dashboard = None;
+                self.follow(ctx);
+                self.ask(ctx);
+                self.drives = drives::read();
+            }
             WidgetAction::EditPlace => {
                 if !self.editing {
                     self.finding = None;
@@ -465,6 +539,11 @@ impl Panel for WidgetsPanel {
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
         match e {
+            AppEvent::PlusDashboard { request, data } if self.show_dashboard && *request == self.dashboard_request => {
+                self.dashboard_waiting = false;
+                self.dashboard = data.clone();
+                true
+            }
             AppEvent::Places { asked, names } if self.finding.as_ref() == Some(asked) => {
                 self.finding = None;
                 if names.len() > 1 {
@@ -542,6 +621,20 @@ impl Panel for WidgetsPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn picture_plus_dashboard_at_two_widths() {
+        let mut w = WidgetsPanel::new();
+        w.show_dashboard = true;
+        w.dashboard = dashboard::parse(include_bytes!("../../dashboard.example.json"));
+        assert!(w.dashboard.is_some());
+        for width in [528, 480] {
+            let mut hits = Vec::new();
+            crate::ui::painter::shot::take(&format!("plus-dashboard-{width}"), width, 202, |p| w.draw(p, RectF { x: 0.0, y: 0.0, w: width as f32, h: 202.0 }, &mut hits));
+            assert!(hits.iter().any(|h| h.action == Action::Widget(WidgetAction::BackToWidgets)));
+            assert!(hits.iter().any(|h| h.action == Action::Widget(WidgetAction::RefreshDashboard)));
+        }
+    }
 
     #[test]
     fn every_drive_shown_has_a_card_that_opens_it() {
